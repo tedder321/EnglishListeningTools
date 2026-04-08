@@ -1,0 +1,147 @@
+<Window x:Class="MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="English Listening Tool - M1"
+        Height="620"
+        Width="980"
+        MinHeight="520"
+        MinWidth="820">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,8">
+            <Button x:Name="OpenFileButton"
+                    Content="Open Media"
+                    Width="120"
+                    Height="32"
+                    Margin="0,0,8,0"
+                    Click="OpenFileButton_Click" />
+            <TextBlock x:Name="CurrentFileText"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       Text="No media selected" />
+        </DockPanel>
+
+        <Border Grid.Row="1"
+                BorderThickness="1"
+                BorderBrush="#D0D0D0"
+                CornerRadius="6"
+                Background="#101010">
+            <Grid>
+                <MediaElement x:Name="PlayerElement"
+                              LoadedBehavior="Manual"
+                              UnloadedBehavior="Manual"
+                              Stretch="Uniform"
+                              MediaOpened="PlayerElement_MediaOpened"
+                              MediaEnded="PlayerElement_MediaEnded"
+                              MediaFailed="PlayerElement_MediaFailed" />
+                <TextBlock x:Name="OverlayHintText"
+                           Foreground="#D0D0D0"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Text="Open a media file to begin listening" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="CurrentPositionText"
+                       Grid.Column="0"
+                       Width="60"
+                       VerticalAlignment="Center"
+                       Text="00:00:00" />
+            <Slider x:Name="ProgressSlider"
+                    Grid.Column="1"
+                    Minimum="0"
+                    Maximum="1"
+                    Margin="10,0"
+                    IsEnabled="False"
+                    ValueChanged="ProgressSlider_ValueChanged"
+                    PreviewMouseLeftButtonDown="ProgressSlider_PreviewMouseLeftButtonDown"
+                    PreviewMouseLeftButtonUp="ProgressSlider_PreviewMouseLeftButtonUp" />
+            <TextBlock x:Name="DurationText"
+                       Grid.Column="2"
+                       Width="60"
+                       VerticalAlignment="Center"
+                       TextAlignment="Right"
+                       Text="00:00:00" />
+        </Grid>
+
+        <WrapPanel Grid.Row="3" Margin="0,10,0,0" VerticalAlignment="Center">
+            <Button x:Name="PlayButton"
+                    Content="Play"
+                    Width="82"
+                    Height="32"
+                    Margin="0,0,8,0"
+                    IsEnabled="False"
+                    Click="PlayButton_Click" />
+            <Button x:Name="PauseButton"
+                    Content="Pause"
+                    Width="82"
+                    Height="32"
+                    Margin="0,0,8,0"
+                    IsEnabled="False"
+                    Click="PauseButton_Click" />
+            <Button x:Name="StopButton"
+                    Content="Stop"
+                    Width="82"
+                    Height="32"
+                    Margin="0,0,8,0"
+                    IsEnabled="False"
+                    Click="StopButton_Click" />
+
+            <Button x:Name="BackwardButton"
+                    Content="-5s"
+                    Width="70"
+                    Height="32"
+                    Margin="12,0,8,0"
+                    IsEnabled="False"
+                    Click="BackwardButton_Click" />
+            <Button x:Name="ForwardButton"
+                    Content="+5s"
+                    Width="70"
+                    Height="32"
+                    Margin="0,0,16,0"
+                    IsEnabled="False"
+                    Click="ForwardButton_Click" />
+
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Rate:" />
+            <ComboBox x:Name="RateComboBox"
+                      Width="90"
+                      Height="28"
+                      SelectedIndex="1"
+                      IsEnabled="False"
+                      SelectionChanged="RateComboBox_SelectionChanged">
+                <ComboBoxItem Content="0.75x" />
+                <ComboBoxItem Content="1.00x" />
+                <ComboBoxItem Content="1.25x" />
+                <ComboBoxItem Content="1.50x" />
+            </ComboBox>
+        </WrapPanel>
+
+        <Border Grid.Row="4"
+                Margin="0,10,0,0"
+                Padding="8"
+                CornerRadius="4"
+                Background="#F4F4F4">
+            <TextBlock x:Name="StatusText"
+                       Text="Ready"
+                       TextTrimming="CharacterEllipsis" />
+        </Border>
+    </Grid>
+</Window>
