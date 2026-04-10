@@ -20,5 +20,9 @@ coverage/
 .DS_Store
 Thumbs.db
 
+# Bundled FFmpeg binaries (large; copy locally per README)
+ListenUp/ffmpeg/ffmpeg.exe
+ListenUp/ffmpeg/ffprobe.exe
+
 # Optional: Cursor local workspace files
 .cursor/

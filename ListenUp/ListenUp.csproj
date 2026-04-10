@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ListenUp</RootNamespace>
+    <AssemblyName>ListenUp</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.6" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.23" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="ffmpeg\README.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ffmpeg\ffmpeg.exe"
+          Condition="Exists('ffmpeg\ffmpeg.exe')"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ffmpeg\ffprobe.exe"
+          Condition="Exists('ffmpeg\ffprobe.exe')"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
