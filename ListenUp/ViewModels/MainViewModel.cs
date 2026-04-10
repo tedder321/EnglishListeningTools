@@ -4,6 +4,8 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LibVLCSharp.Shared;
+using ListenUp.Persistence;
+using ListenUp.Practice;
 using Microsoft.Win32;
 
 namespace ListenUp.ViewModels;
@@ -53,8 +55,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isProgressDragging;
 
+    /// <summary>Bottom band over the video to cover burned-in subtitles (implemented with a Popup above the LibVLC HWND).</summary>
+    [ObservableProperty]
+    private bool _isVideoSubtitleMaskOn;
+
+    /// <summary>Height of the mask band as a percent of the video viewport height (10–50).</summary>
+    [ObservableProperty]
+    private int _subtitleMaskHeightPercent = 26;
+
     public MainViewModel()
     {
+        try
+        {
+            ListenUpDatabase.Initialize();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"无法初始化本地数据库（{ex.Message}）。最近打开将无法持久化。",
+                "ListenUp",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
         _libVlc = new LibVLC();
         _mediaPlayer = new MediaPlayer(_libVlc);
         _mediaPlayer.LengthChanged += OnLengthChanged;
@@ -69,6 +92,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _mediaPlayer.Volume = Volume;
         ApplyPlaybackRate();
         RefreshPlaybackTimeDisplay();
+
+        _practiceFlow = new PracticeFlowEngine(
+            ApplyPracticePhase,
+            OnPracticeFlowAllPhasesCompleted,
+            OnPracticePhaseChangedUi);
+        BootstrapPersistedState();
+        SeedDefaultPracticeProfiles();
     }
 
     partial void OnPositionMsChanged(long value) => RefreshPlaybackTimeDisplay();
@@ -106,6 +136,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _ = Application.Current?.Dispatcher.BeginInvoke(() =>
         {
+            if (NotifyPracticeMediaEnded())
+                return;
+
             _positionTimer.Stop();
             PositionMs = DurationMs > 0 ? DurationMs : 0;
         });
@@ -173,6 +206,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
+            if (IsPracticeActive)
+                StopPractice();
+
             _positionTimer.Stop();
             _mediaPlayer.Stop();
             _mediaPlayer.Media?.Dispose();
@@ -192,6 +228,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             ClearSubtitles(showStatus: false);
             TryAutoLoadSubtitle(path);
+            TouchRecentMedia(path);
         }
         catch (Exception ex)
         {
@@ -222,25 +259,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SeekToMs(seekToMs);
     }
 
-    /// <summary>Placeholder for subtitle / settings (Phase 3+).</summary>
-    [RelayCommand]
-    private void Dummy()
-    {
-        MessageBox.Show(
-            "MVVM binding works (DummyCommand).",
-            "ListenUp",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-    }
-
     [RelayCommand]
     private void ToggleRightPane()
     {
         IsRightPaneVisible = !IsRightPaneVisible;
     }
 
+    [RelayCommand]
+    private void ToggleVideoSubtitleMask() => IsVideoSubtitleMaskOn = !IsVideoSubtitleMaskOn;
+
     public void Dispose()
     {
+        if (IsPracticeActive)
+            StopPractice();
+
         DeleteEmbeddedExtractTempIfSet();
         _positionTimer.Stop();
         _positionTimer.Tick -= OnPositionTick;

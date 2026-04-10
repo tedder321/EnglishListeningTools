@@ -1,6 +1,4 @@
-using System.Collections.ObjectModel;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -21,26 +19,7 @@ public partial class MainViewModel
     [ObservableProperty]
     private string _subtitleStatusText = "No subtitle loaded.";
 
-    [ObservableProperty]
-    private bool _isSubtitleTextVisible = true;
-
-    [ObservableProperty]
-    private string? _pendingWord;
-
-    [ObservableProperty]
-    private bool _isWordFlyoutOpen;
-
-    public ObservableCollection<SubtitleTokenDisplay> SubtitleTokens { get; } = [];
-
-    public ObservableCollection<VocabularyEntryVm> VocabularyItems { get; } = [];
-
-    public bool HasSubtitleLoaded => _subtitleCues.Count > 0;
-
-    partial void OnIsWordFlyoutOpenChanged(bool value)
-    {
-        if (!value)
-            PendingWord = null;
-    }
+    public string SubtitlePlainTextDisplay => SubtitleFileLoader.BuildPlainText(_subtitleCues);
 
     public void TryAutoLoadSubtitle(string videoPath)
     {
@@ -171,72 +150,14 @@ public partial class MainViewModel
         File.WriteAllText(dlg.FileName, plain, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
-    [RelayCommand]
-    private void ExportVocabulary()
-    {
-        if (VocabularyItems.Count == 0)
-        {
-            MessageBox.Show("Vocabulary is empty.", "ListenUp", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var dlg = new SaveFileDialog
-        {
-            Filter = "Text file|*.txt|All files|*.*",
-            DefaultExt = ".txt",
-            FileName = "vocabulary.txt"
-        };
-
-        if (dlg.ShowDialog() != true)
-            return;
-
-        var lines = VocabularyItems.Select(v => v.Word).Distinct(StringComparer.OrdinalIgnoreCase);
-        File.WriteAllLines(dlg.FileName, lines, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-    }
-
-    public void OpenWordFlyout(string word)
-    {
-        PendingWord = word;
-        IsWordFlyoutOpen = true;
-    }
-
-    [RelayCommand]
-    private void ConfirmAddPendingWord()
-    {
-        if (string.IsNullOrWhiteSpace(PendingWord))
-        {
-            IsWordFlyoutOpen = false;
-            return;
-        }
-
-        var w = PendingWord.Trim();
-        if (VocabularyItems.Any(v => string.Equals(v.Word, w, StringComparison.OrdinalIgnoreCase)))
-        {
-            MessageBox.Show($"'{w}' is already in the list.", "ListenUp", MessageBoxButton.OK, MessageBoxImage.Information);
-            IsWordFlyoutOpen = false;
-            return;
-        }
-
-        VocabularyItems.Insert(0, new VocabularyEntryVm(w, DateTime.Now));
-        IsWordFlyoutOpen = false;
-    }
-
-    [RelayCommand]
-    private void CancelPendingWord()
-    {
-        IsWordFlyoutOpen = false;
-    }
-
     private void LoadSubtitleFromPath(string path, bool quiet)
     {
         if (!string.Equals(path, _ffmpegExtractedSubtitleTempPath, StringComparison.OrdinalIgnoreCase))
             DeleteEmbeddedExtractTempIfSet();
 
         _subtitleCues = SubtitleFileLoader.LoadFromFile(path);
-        var plain = SubtitleFileLoader.BuildPlainText(_subtitleCues);
-        RebuildSubtitleTokens(plain);
         SubtitleStatusText = $"{Path.GetFileName(path)} — {_subtitleCues.Count} cue(s)";
-        OnPropertyChanged(nameof(HasSubtitleLoaded));
+        OnPropertyChanged(nameof(SubtitlePlainTextDisplay));
 
         if (!quiet && _subtitleCues.Count == 0)
             MessageBox.Show("No cues were parsed from this file.", "ListenUp", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -248,21 +169,9 @@ public partial class MainViewModel
     {
         DeleteEmbeddedExtractTempIfSet();
         _subtitleCues = [];
-        SubtitleTokens.Clear();
         if (showStatus)
             SubtitleStatusText = "No subtitle loaded.";
-        OnPropertyChanged(nameof(HasSubtitleLoaded));
-    }
-
-    private void RebuildSubtitleTokens(string plain)
-    {
-        SubtitleTokens.Clear();
-        foreach (var (text, isWord) in SubtitleFileLoader.TokenizeForWordPick(plain))
-        {
-            if (text.Length == 0)
-                continue;
-            SubtitleTokens.Add(new SubtitleTokenDisplay(text, isWord));
-        }
+        OnPropertyChanged(nameof(SubtitlePlainTextDisplay));
     }
 
     private static bool IsListenUpEmbedTempFile(string path)

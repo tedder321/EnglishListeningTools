@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using ListenUp.ViewModels;
 
 namespace ListenUp;
@@ -27,6 +29,42 @@ public partial class MainWindow : Window
         ApplyRightPaneWidth(vm.IsRightPaneVisible);
         ProgressSlider.Maximum = vm.DurationMs > 0 ? vm.DurationMs : 1;
         ProgressSlider.Value = vm.PositionMs;
+
+        VideoSubtitleOcclusionPopup.CustomPopupPlacementCallback = SubtitleOcclusionPlacement;
+        VideoSurfaceBorder.SizeChanged += (_, _) => UpdateSubtitleOcclusionLayout();
+        UpdateSubtitleOcclusionLayout();
+    }
+
+    private double GetSubtitleMaskHeightFraction()
+    {
+        if (DataContext is MainViewModel vm)
+            return Math.Clamp(vm.SubtitleMaskHeightPercent / 100.0, 0.08, 0.55);
+        return 0.26;
+    }
+
+    private CustomPopupPlacement[] SubtitleOcclusionPlacement(Size popupSize, Size targetSize, Point offset)
+    {
+        var frac = GetSubtitleMaskHeightFraction();
+        var barH = Math.Clamp(targetSize.Height * frac, 32, 520);
+        var y = Math.Max(0, targetSize.Height - barH);
+        return [new CustomPopupPlacement(new Point(0, y), PopupPrimaryAxis.Horizontal)];
+    }
+
+    private void UpdateSubtitleOcclusionLayout()
+    {
+        if (!IsLoaded || SubtitleOcclusionBar == null)
+            return;
+
+        var w = VideoSurfaceBorder.ActualWidth;
+        var h = VideoSurfaceBorder.ActualHeight;
+        if (w <= 0 || h <= 0)
+            return;
+
+        var frac = GetSubtitleMaskHeightFraction();
+        var barH = Math.Clamp(h * frac, 32, 520);
+        SubtitleOcclusionBar.Width = w;
+        SubtitleOcclusionBar.Height = barH;
+        VideoSubtitleOcclusionPopup.UpdateLayout();
     }
 
     private void ViewModelOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -42,6 +80,10 @@ public partial class MainWindow : Window
 
         if (e.PropertyName == nameof(MainViewModel.IsRightPaneVisible))
             ApplyRightPaneWidth(vm.IsRightPaneVisible);
+
+        if (e.PropertyName is nameof(MainViewModel.IsVideoSubtitleMaskOn)
+            or nameof(MainViewModel.SubtitleMaskHeightPercent))
+            Dispatcher.BeginInvoke(UpdateSubtitleOcclusionLayout, DispatcherPriority.Loaded);
     }
 
     private void ProgressSlider_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -115,25 +157,4 @@ public partial class MainWindow : Window
         Close();
     }
 
-    private void SubtitleToken_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: SubtitleTokenDisplay token })
-            return;
-        if (!token.IsWord || DataContext is not MainViewModel vm)
-            return;
-
-        vm.OpenWordFlyout(token.Text);
-        e.Handled = true;
-    }
-
-    private void WordFlyoutBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (DataContext is MainViewModel vm)
-            vm.CancelPendingWordCommand.Execute(null);
-    }
-
-    private void WordFlyoutPanel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-    }
 }
