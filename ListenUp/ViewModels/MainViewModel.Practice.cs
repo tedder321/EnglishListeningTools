@@ -24,9 +24,6 @@ public partial class MainViewModel
     private string _practiceFlowStateText = "未开始";
 
     [ObservableProperty]
-    private string _practiceRunningProfileName = "";
-
-    [ObservableProperty]
     private string _practicePhaseOrdinalText = "";
 
     [ObservableProperty]
@@ -86,9 +83,8 @@ public partial class MainViewModel
         PracticeCurrentPhaseName = "";
     }
 
-    private void OnPracticePhaseChangedUi(int zeroBasedIndex, int totalPhases, PracticePhase phase, string profileName)
+    private void OnPracticePhaseChangedUi(int zeroBasedIndex, int totalPhases, PracticePhase phase)
     {
-        PracticeRunningProfileName = profileName;
         PracticePhaseOrdinalText = $"阶段 {zeroBasedIndex + 1} / {totalPhases}";
         PracticeCurrentPhaseName = phase.Name;
         PracticeFlowStateText = "练习进行中";
@@ -124,7 +120,6 @@ public partial class MainViewModel
         _mediaPlayer.Pause();
         _positionTimer.Stop();
         PracticeFlowStateText = "未开始";
-        PracticeRunningProfileName = "";
         PracticePhaseOrdinalText = "";
         PracticeCurrentPhaseName = "";
     }

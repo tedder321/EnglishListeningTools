@@ -7,7 +7,7 @@ public sealed class PracticeFlowEngine
 {
     private readonly Action<PracticePhase> _applyPhase;
     private readonly Action _onAllPhasesCompleted;
-    private readonly Action<int, int, PracticePhase, string> _onPhaseChanged;
+    private readonly Action<int, int, PracticePhase> _onPhaseChanged;
 
     private PracticeProfile? _profile;
     private int _phaseIndex;
@@ -15,7 +15,7 @@ public sealed class PracticeFlowEngine
     public PracticeFlowEngine(
         Action<PracticePhase> applyPhase,
         Action onAllPhasesCompleted,
-        Action<int, int, PracticePhase, string> onPhaseChanged)
+        Action<int, int, PracticePhase> onPhaseChanged)
     {
         _applyPhase = applyPhase;
         _onAllPhasesCompleted = onAllPhasesCompleted;
@@ -32,7 +32,7 @@ public sealed class PracticeFlowEngine
         IsActive = true;
         var first = profile.Phases[0];
         _applyPhase(first);
-        _onPhaseChanged(0, profile.Phases.Count, first, profile.Name);
+        _onPhaseChanged(0, profile.Phases.Count, first);
     }
 
     public void Stop()
@@ -61,7 +61,7 @@ public sealed class PracticeFlowEngine
         _phaseIndex++;
         var phase = _profile.Phases[_phaseIndex];
         _applyPhase(phase);
-        _onPhaseChanged(_phaseIndex, _profile.Phases.Count, phase, _profile.Name);
+        _onPhaseChanged(_phaseIndex, _profile.Phases.Count, phase);
         return true;
     }
 }

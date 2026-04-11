@@ -1,211 +1,107 @@
-# ListenUp - System Design
+# ListenUp — 系统架构（与当前实现对齐）
 
-## 1. 架构目标与技术选型
+## 1. 概述
 
-### 架构目标
-- 与 `docs/specs/mvp-spec.md`（ListenUp）对齐：**LibVLCSharp 媒体内核**、**自定义多阶段播放流**、**字幕全文/导出/点词入本**、**右侧可折叠面板布局**。
-- 播放与练习流逻辑与 UI 解耦，便于单测状态机与字幕解析。
-
-### 技术选型
-- **语言 / 运行时**：**C#**，**.NET 8 或以上**（与解决方案目标框架一致）。
-- **UI**：**WPF** + **XAML**。
-- **MVVM**：**CommunityToolkit.Mvvm**（`ObservableObject`、`RelayCommand` 等）。
-- **媒体**：**LibVLCSharp** + **LibVLCSharp.WPF**（或官方推荐的 WPF 宿主方式），负责解码、倍速、音量、Seek；**不采用 MediaElement 作为 MVP 方案**。
-- **字幕**：解析 **SRT**、**WebVTT（.vtt）**（可先自写 Parser，或轻量库；与播放时间轴对齐由应用层维护）。
-- **持久化**：**SQLite**（生词本、练习模式/阶段配置、可选最近打开）；轻量 **JSON** 可用于用户偏好（可选）。
-- **日志**：Serilog（可选）。
+**ListenUp** 是 **Windows WPF** 本地英语精听播放器：**LibVLCSharp** 负责解码与显示；**SRT/VTT** 解析与可选 **FFmpeg/ffprobe** 抽取内封文本字幕；**练习流** 在内存中按阶段切换倍速；**SQLite** 仅保存 **最近打开的媒体路径**；**画面底部遮挡条**（`Popup`）用于盖住硬字幕。
 
 ---
 
-## 2. 分层结构（UI / Application / Domain / Infrastructure）
+## 2. 技术栈
 
-### UI Layer（WPF）
-- **MainWindow**：主视口（视频宿主控件）、底栏、右侧 `TabControl`（播放流 / 生词本 / 字幕文本）、顶栏 `Menu`。
-- **Behaviors / 交互**：字幕文本区使用 `RichTextBox`/`TextBlock`+命中测试，或分段 `Run` 实现 **点击单词**（实现选型在 Infrastructure 或 UI 辅助层）。
-- ViewModel 通过绑定暴露：播放状态、当前阶段、字幕全文、选中的词、侧栏折叠状态等。
-
-### Application Layer（用例编排）
-- **IPlaybackSessionService**：打开媒体、附加字幕、播放/暂停/Seek、音量、倍速。
-- **IPracticeFlowService / PracticeFlowEngine**：练习模式状态机（当前 Profile、Phase 索引、阶段内循环/整片策略、阶段切换）。
-- **ISubtitleCatalogService**：加载字幕文件 → `SubtitleCue` 列表；提供当前时间 cue、全文拼接；导出纯文本。
-- **IVocabularyService**：添加/列出/导出生词；与 UI 气泡命令对接。
-
-### Domain Layer（模型与规则）
-- **MediaDescriptor**：路径、显示名、时长（由播放器填充）。
-- **SubtitleCue**：`Index`、`StartMs`、`EndMs`、`Text`。
-- **PracticeProfile**：`Id`、`Name`、`Phases`（有序）。
-- **PracticePhase**：`Name`、`PlaybackRate`、`SubtitlesVisible`、`Scope`（枚举：`LoopSegment` | `PlayThrough` 等，与 MVP 实现范围一致）。
-- **PracticeSegment**（可选）：`StartMs`、`EndMs`（用于片段循环）。
-- **VocabularyEntry**：`Id`、`Word`、`SourceMediaPath?`、`CreatedAt`、`ContextSnippet?`。
-- 规则示例：阶段列表非空；`PlaybackRate` 在允许集合内；片段循环需 `Start < End`。
-
-### Infrastructure Layer
-- **VlcPlaybackAdapter**：封装 LibVLCSharp：打开 `Media`、Play/Pause、Time、Length、Rate、Volume、事件（EndReached、EncounteredError）。
-- **SubtitleParsers**：`ISubtitleParser` + `SrtSubtitleParser`、`VttSubtitleParser`。
-- **FileSubtitleLocator**：同名规则扫描 `srt`/`vtt`。
-- **Persistence**：`SQLiteVocabularyRepository`、`SQLitePracticeProfileRepository`（或 JSON `PracticeProfileStore`）。
-- **Export**：纯文本写入对话框路径。
-
----
-
-## 3. 核心类图（播放、练习流、字幕、词汇）
-
-```mermaid
-classDiagram
-direction LR
-
-class MainViewModel {
-  +OpenMediaCommand
-  +TogglePracticeCommand
-  +CurrentPhaseText
-}
-
-class IPlaybackController {
-  <<interface>>
-  +LoadAsync(path)
-  +SetSubtitlePath(path)
-  +Play()
-  +Pause()
-  +Seek(ms)
-  +SetRate(rate)
-  +SetVolume(0-100)
-  +PositionMs
-  +DurationMs
-}
-
-class VlcPlaybackController {
-  +LoadAsync(path)
-  +OnTimeChanged()
-}
-
-class IPracticeFlowEngine {
-  <<interface>>
-  +Start(profile, segment?)
-  +Stop()
-  +OnPlaybackTick(positionMs)
-  +OnMediaEnded()
-  +CurrentPhase
-}
-
-class PracticeFlowEngine {
-  +ApplyPhase(phase)
-  +AdvancePhase()
-}
-
-class ISubtitleService {
-  <<interface>>
-  +Load(path)
-  +GetCueAt(ms)
-  +BuildPlainText()
-}
-
-class SubtitleService {
-  +Load(path)
-}
-
-class IVocabularyService {
-  <<interface>>
-  +AddWord(word, context?)
-  +ListAll()
-  +Export(path)
-}
-
-MainViewModel --> IPlaybackController
-MainViewModel --> IPracticeFlowEngine
-MainViewModel --> ISubtitleService
-MainViewModel --> IVocabularyService
-
-PracticeFlowEngine --> IPlaybackController
-SubtitleService --> ISubtitleParser
-class ISubtitleParser {
-  <<interface>>
-  +Parse(text)
-}
-```
-
-### 职责说明
-- **IPlaybackController**：唯一对接 LibVLC 的抽象，向上提供毫秒时间与统一错误语义。
-- **PracticeFlowEngine**：在 Tick / 媒体结束事件上判断 **阶段是否完成**，并设置下一阶段的 **Rate**、**字幕可见**、**是否循环 Seek 回片段起点**。
-- **SubtitleService**：解析与查询；**不负责**解码视频。
-- **IVocabularyService**：持久化与导出，与 UI 气泡解耦。
-
----
-
-## 4. 数据模型与存储建议
-
-### 实体摘要
-| 实体 | 关键字段 |
-|------|-----------|
-| `VocabularyEntry` | `Id`, `Word`, `CreatedAt`, `SourcePath?`, `Note?` |
-| `PracticeProfile` | `Id`, `Name`, `PhasesJson` 或关联表 |
-| `PracticePhaseRow` | `ProfileId`, `Order`, `Rate`, `SubtitlesOn`, `ScopeKind` |
-| `AppSettings` | `LastMediaPath?`, `SidebarExpanded`, `DefaultExportEncoding`（JSON 亦可） |
-
-### SQLite 表（建议）
-- `vocabulary_entries`
-- `practice_profiles`
-- `practice_phases`（`profile_id` + `sort_order`）
-
----
-
-## 5. UI 布局与 ViewModel 映射
-
-| UI 区域 | 主要绑定 / 命令 |
-|---------|------------------|
-| 主视口 | LibVLC 视频视图；`IsHitTestVisible` 与侧栏不冲突 |
-| 底栏 | `PlayPauseCommand`、`Position`、`Duration`、`Volume`、`SelectedRate` |
-| 右侧 Tab「播放流」 | `Profiles`、`SelectedProfile`、`PhasesEditor`、`StartPracticeCommand` |
-| 右侧 Tab「生词本」 | `VocabularyItems`、`ExportVocabularyCommand` |
-| 右侧 Tab「字幕文本」 | `SubtitlePlainText` 或分段模型、`ToggleSubtitlePaneCommand`、`ExportSubtitleTextCommand`、`WordTappedCommand` |
-| 顶栏菜单 | `OpenMedia`、`OpenSubtitle`、`Export...`、`Settings` |
-
----
-
-## 6. 练习流状态机（概念）
-
-- **Idle**：未练习；用户可自由拖动进度与倍速。
-- **Running**：已应用 `CurrentPhase` 的 Rate 与 `SubtitlesVisible`。
-- **PhaseCompleting**：满足「片段循环回到 A」或「EndReached 且策略为整片一次」时触发。
-- **Completed**：所有阶段完成；恢复 Idle 或提示用户。
-
-状态迁移由 `PracticeFlowEngine` 驱动，**禁止**在 View 代码后置中散落阶段判断逻辑。
-
----
-
-## 7. 异常与恢复策略
-
-| 场景 | 策略 |
+| 层级 | 选型 |
 |------|------|
-| 媒体无法打开 | 提示路径/解码器；不崩溃；可重新选择文件 |
-| 字幕解析失败 | 提示；字幕 Tab 显示不可用；播放继续 |
-| LibVLC 错误事件 | 记录日志；状态回到 Paused/Idle；可重试加载 |
-| SQLite 写入失败 | 重试一次；失败则内存队列提示用户导出备份（可选） |
-| 导出失败 | 提示路径权限；不修改播放状态 |
+| 运行时 / UI | .NET 10（`net10.0-windows`）、WPF |
+| MVVM | CommunityToolkit.Mvvm（源生成器） |
+| 播放 | VideoLAN.LibVLCSharp.WPF + LibVLC Windows 运行时 |
+| 字幕解析 | 手写 SRT/VTT 解析（`ListenUp/Subtitle`） |
+| 内封字幕 | 进程调用便携 `ffmpeg`/`ffprobe`（`ListenUp/ffmpeg`，复制到输出目录） |
+| 本地数据 | Microsoft.Data.Sqlite，`%LocalAppData%\ListenUp\listenup.db` |
 
 ---
 
-## 8. 目录结构建议（C# 多项目或单项目分层）
+## 3. 解决方案与目录
 
-```text
-src/
-  ListenUp.App/                 # WPF 启动、Views、Resources
-    Views/
-    ViewModels/
-  ListenUp.Application/         # 接口、应用服务、PracticeFlowEngine
-  ListenUp.Domain/              # 实体、枚举、纯规则
-  ListenUp.Infrastructure/     # VLC、SQLite、Parsers、Export
+- 入口：`ListenUp/ListenUp.csproj`（WPF）。
+- 便携 FFmpeg：内容在 `ListenUp/ffmpeg/`，通过 `csproj` `Content` + `CopyToOutputDirectory` 复制到 `$(OutDir)ffmpeg\`。
+
+```
+ListenUp/
+├── App.xaml / App.xaml.cs
+├── MainWindow.xaml / MainWindow.xaml.cs   # 布局、遮挡 Popup 定位、快捷键
+├── ViewModels/
+│   ├── MainViewModel.cs                   # 核心：播放、字幕、菜单、遮挡
+│   ├── MainViewModel.*.cs                 # 分文件：练习、字幕、持久化等
+│   ├── PracticeProfileEditVm.cs
+│   ├── PracticePhaseEditVm.cs
+│   └── RecentMediaItemVm.cs
+├── Domain/
+│   ├── SubtitleCue.cs
+│   ├── PracticeProfile.cs / PracticePhase.cs
+│   ├── PracticePlaybackRates.cs
+│   └── PracticeProfileValidation.cs
+├── Subtitle/
+│   ├── SrtParser.cs / VttParser.cs
+│   ├── SubtitleFileLoader.cs
+│   └── EmbeddedSubtitleExtractor.cs       # FFmpeg 抽轨
+├── Media/
+│   └── FfmpegPaths.cs                     # 解析 exe 路径（基目录 / 输出目录）
+├── Practice/
+│   └── PracticeFlowEngine.cs              # 整片结束 → 下一阶段
+├── Persistence/
+│   ├── AppDataPaths.cs
+│   ├── ListenUpDatabase.cs                # 建库、recent_media 表
+│   └── RecentMediaRepository.cs
+└── ffmpeg/
+    ├── README.txt
+    ├── ffmpeg.exe
+    └── ffprobe.exe
 ```
 
-若初期单项目，可用文件夹模拟上述命名空间。
+---
+
+## 4. 运行时数据流
+
+### 4.1 打开媒体
+
+1. `MainViewModel` 调用 LibVLC `Media` / `Play`。
+2. 尝试 **同名 `.srt`/`.vtt`**（`SubtitleFileLoader.TryFindDefaultSubtitlePath`）。
+3. 若用户选择 **抽取内封字幕**：`EmbeddedSubtitleExtractor` 调 `ffprobe` 列轨、`ffmpeg` 输出临时 SRT，再经 `SubtitleFileLoader.LoadFromPath` 解析。
+4. 成功则填充 `SubtitleCues`，右侧 **字幕文本** Tab 绑定为拼接纯文本；失败则提示，不阻断播放。
+
+### 4.2 练习流
+
+- **PracticeFlowEngine**：持有当前 `PracticeProfile`（内存默认「精听流」）；`MediaPlayer.EndReached` 时若处于练习态则 **前进阶段** 并 `ApplyPracticePhase`（名称 + 倍速）；全部阶段完成后回调结束。
+- **不写入数据库**；配置随进程结束丢失。
+
+### 4.3 字幕遮挡
+
+- `MainWindow` 中 `Popup` + 半透明 `Border` 锚在 `VideoView` 底部；`CustomPopupPlacementCallback` / `UpdateSubtitleOcclusionLayout` 与窗口尺寸、遮挡高度百分比同步；`AllowsTransparency`、`StaysOpen`，条带 `IsHitTestVisible="False"` 以穿透点击。
+
+### 4.4 持久化
+
+- **ListenUpDatabase**：打开/创建 `listenup.db`，迁移版本 1：`recent_media(path, opened_at_utc)`。
+- **RecentMediaRepository**：插入/查询/修剪最多 10 条；失效路径在打开时移除。
 
 ---
 
-## 9. 与 MVP Spec 的追踪关系
+## 5. UI 结构（摘要）
 
-- `FR-1 ~ FR-5` → `VlcPlaybackController` + `MainViewModel` 底栏  
-- `FR-6 ~ FR-10` → `PracticeFlowEngine` + 右栏「播放流」  
-- `FR-11 ~ FR-16` → `SubtitleService` + 右栏「字幕文本」+ `IVocabularyService`  
-- `FR-17 ~ FR-18` → `MainWindow` 布局与 `Menu`  
-- `FR-19 ~ FR-20` → 持久化扩展  
+- **顶栏**：文件（打开媒体/字幕、内封抽取、最近、导出字幕、退出）、设置（数据文件夹、说明）。
+- **主区**：`VideoView`。
+- **底栏**：播放控制、倍速、音量、**字幕遮挡** 开关与高度、右侧栏折叠。
+- **右侧 `TabControl`**：**播放设置**（练习阶段列表）、**字幕文本**（纯文本 + 导出）。
 
-本文档取代原「MediaElement + AB 循环」导向的架构描述；实现迁移时以本设计为准。
+---
+
+## 6. 非目标 / 已移除
+
+- **无生词本、无点词、无 IVocabularyService**。
+- **练习配置与生词本不入库**；数据库仅最近媒体。
+- 早期文档中的「三 Tab（含生词本）」「字幕区勾选显示」等已不适用；以本文档与 `docs/specs/mvp-spec.md` 为准。
+
+---
+
+## 7. 扩展注意点
+
+- 新增持久化：扩展 `ListenUpDatabase` 迁移与对应 Repository，在 `MainViewModel` 生命周期内显式调用。
+- 内封位图字幕：需 OCR 或外部工具链，当前未实现。

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ListenUp.ViewModels;
 
@@ -17,6 +18,40 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loaded += OnLoaded;
         Closed += OnClosedHandler;
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None)
+            return;
+
+        if (IsSpaceReservedForFocusedControl(Keyboard.FocusedElement as DependencyObject))
+            return;
+
+        if (DataContext is MainViewModel { IsMediaLoaded: true } vm)
+        {
+            vm.TogglePlayPauseCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private static bool IsSpaceReservedForFocusedControl(DependencyObject? focused)
+    {
+        for (var d = focused; d != null; d = VisualTreeHelper.GetParent(d))
+        {
+            if (d is TextBoxBase or RichTextBox)
+                return true;
+            if (d is ComboBox)
+                return true;
+            if (d is ListBoxItem or ListBox)
+                return true;
+            if (d is MenuItem or Menu)
+                return true;
+            if (d is ToggleButton or Button)
+                return true;
+        }
+
+        return false;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -142,8 +177,8 @@ public partial class MainWindow : Window
     {
         if (open)
         {
-            RightColumn.Width = new GridLength(280);
-            SplitterColumn.Width = new GridLength(5);
+            RightColumn.Width = new GridLength(300);
+            SplitterColumn.Width = new GridLength(6);
         }
         else
         {

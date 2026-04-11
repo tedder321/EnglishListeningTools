@@ -21,6 +21,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Last successfully opened media path (for embedded subtitle extraction).</summary>
     private string? _currentMediaPath;
 
+    private EventHandler<EventArgs>? _firstFramePrimeHandler;
+
     /// <summary>For LibVLCSharp.WPF <see cref="LibVLCSharp.WPF.VideoView"/>.</summary>
     public MediaPlayer MediaPlayer => _mediaPlayer;
 
@@ -28,7 +30,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool _isRightPaneVisible = true;
 
     [ObservableProperty]
-    private string _currentFileLabel = "No media";
+    private string _currentFileLabel = "未打开媒体文件";
 
     [ObservableProperty]
     private bool _isMediaLoaded;
@@ -82,6 +84,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _mediaPlayer = new MediaPlayer(_libVlc);
         _mediaPlayer.LengthChanged += OnLengthChanged;
         _mediaPlayer.EndReached += OnEndReached;
+        _mediaPlayer.Playing += OnMediaPlayerPlaying;
 
         _positionTimer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher.CurrentDispatcher)
         {
@@ -129,6 +132,60 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _ = Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             DurationMs = _mediaPlayer.Length;
+        });
+    }
+
+    private void DetachFirstFramePrimeHandler()
+    {
+        if (_firstFramePrimeHandler == null)
+            return;
+        _mediaPlayer.Playing -= _firstFramePrimeHandler;
+        _firstFramePrimeHandler = null;
+    }
+
+    /// <summary>
+    /// LibVLC often shows a black surface until playback has started once. Brief muted play + pause on first <see cref="MediaPlayer.Playing"/> leaves the first frame visible while still "stopped" for the user.
+    /// </summary>
+    private void PrimeFirstFramePreview()
+    {
+        DetachFirstFramePrimeHandler();
+
+        EventHandler<EventArgs>? onFirstPlaying = null;
+        onFirstPlaying = (_, _) =>
+        {
+            if (onFirstPlaying != null)
+                _mediaPlayer.Playing -= onFirstPlaying;
+            _firstFramePrimeHandler = null;
+            _ = Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                _mediaPlayer.Pause();
+                _mediaPlayer.Volume = Math.Clamp(Volume, 0, 100);
+                _mediaPlayer.Time = 0;
+                PositionMs = 0;
+                RefreshPlaybackTimeDisplay();
+            });
+        };
+
+        _firstFramePrimeHandler = onFirstPlaying;
+        _mediaPlayer.Playing += onFirstPlaying;
+        _mediaPlayer.Volume = 0;
+        if (!_mediaPlayer.Play())
+        {
+            DetachFirstFramePrimeHandler();
+            _mediaPlayer.Volume = Math.Clamp(Volume, 0, 100);
+        }
+    }
+
+    /// <summary>
+    /// LibVLC may resume from the video surface (not our Play command). Keep the UI timer in sync whenever playback actually starts.
+    /// </summary>
+    private void OnMediaPlayerPlaying(object? sender, EventArgs e)
+    {
+        _ = Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            _positionTimer.Start();
+            if (!IsProgressDragging && _mediaPlayer.IsPlaying)
+                PositionMs = _mediaPlayer.Time;
         });
     }
 
@@ -184,7 +241,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void Pause()
     {
         _mediaPlayer.Pause();
-        _positionTimer.Stop();
+        // Do not stop _positionTimer: LibVLC can resume from the VideoView without invoking Play(), and OnPositionTick already skips updates while !IsPlaying.
+    }
+
+    /// <summary>Keyboard shortcut friendly play/pause; delegates to the same paths as Play/Pause commands.</summary>
+    [RelayCommand]
+    private void TogglePlayPause()
+    {
+        if (!IsMediaLoaded)
+            return;
+        if (_mediaPlayer.IsPlaying)
+            Pause();
+        else
+            Play();
     }
 
     [RelayCommand]
@@ -209,6 +278,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (IsPracticeActive)
                 StopPractice();
 
+            DetachFirstFramePrimeHandler();
             _positionTimer.Stop();
             _mediaPlayer.Stop();
             _mediaPlayer.Media?.Dispose();
@@ -229,6 +299,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ClearSubtitles(showStatus: false);
             TryAutoLoadSubtitle(path);
             TouchRecentMedia(path);
+
+            PrimeFirstFramePreview();
         }
         catch (Exception ex)
         {
@@ -274,10 +346,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             StopPractice();
 
         DeleteEmbeddedExtractTempIfSet();
+        DetachFirstFramePrimeHandler();
         _positionTimer.Stop();
         _positionTimer.Tick -= OnPositionTick;
         _mediaPlayer.LengthChanged -= OnLengthChanged;
         _mediaPlayer.EndReached -= OnEndReached;
+        _mediaPlayer.Playing -= OnMediaPlayerPlaying;
         _mediaPlayer.Stop();
         _mediaPlayer.Media?.Dispose();
         _mediaPlayer.Dispose();

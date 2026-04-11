@@ -3,19 +3,24 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
         xmlns:vm="clr-namespace:ListenUp.ViewModels"
-        Title="ListenUp"
+        Title="ListenUp — 英语精听"
         Height="720"
         Width="1200"
         MinHeight="560"
         MinWidth="900"
-        Background="#F2F2F2"
+        FontFamily="{StaticResource Font.Ui}"
+        Background="{StaticResource Brush.AppBg}"
         AllowDrop="True"
         PreviewDragOver="Window_PreviewDragOver"
-        Drop="Window_Drop">
+        Drop="Window_Drop"
+        PreviewKeyDown="MainWindow_PreviewKeyDown">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
     <Window.InputBindings>
+        <KeyBinding Key="O"
+                    Modifiers="Control"
+                    Command="{Binding OpenMediaCommand}" />
         <KeyBinding Key="P"
                     Modifiers="Control+Shift"
                     Command="{Binding ToggleRightPaneCommand}" />
@@ -25,68 +30,70 @@
     </Window.InputBindings>
     <Grid>
         <DockPanel LastChildFill="True">
-        <Menu DockPanel.Dock="Top" Background="White">
-            <MenuItem Header="_File">
-                <MenuItem Header="_Open Media…" Command="{Binding OpenMediaCommand}" />
-                <MenuItem Header="Open _Subtitle…" Command="{Binding OpenSubtitleCommand}" />
-                <MenuItem Header="Extract _embedded subtitle (FFmpeg)…"
-                          Command="{Binding ExtractEmbeddedSubtitleCommand}" />
-                <Separator />
-                <MenuItem Header="最近打开的媒体" ItemsSource="{Binding RecentMediaItems}">
-                    <MenuItem.ItemContainerStyle>
-                        <Style TargetType="MenuItem">
-                            <Setter Property="Header" Value="{Binding DisplayLabel}" />
-                            <Setter Property="Command" Value="{Binding DataContext.OpenRecentMediaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-                            <Setter Property="CommandParameter" Value="{Binding}" />
-                        </Style>
-                    </MenuItem.ItemContainerStyle>
+            <Menu DockPanel.Dock="Top"
+                  Padding="4,2"
+                  BorderBrush="{StaticResource Brush.Border}"
+                  BorderThickness="0,0,0,1">
+                <MenuItem Header="文件(_F)">
+                    <MenuItem Header="打开媒体(_O)…" Command="{Binding OpenMediaCommand}" InputGestureText="Ctrl+O" />
+                    <MenuItem Header="打开字幕(_S)…" Command="{Binding OpenSubtitleCommand}" />
+                    <MenuItem Header="抽取内封字幕(FFmpeg)(_E)…"
+                              Command="{Binding ExtractEmbeddedSubtitleCommand}" />
+                    <Separator />
+                    <MenuItem Header="最近打开的媒体" ItemsSource="{Binding RecentMediaItems}">
+                        <MenuItem.ItemContainerStyle>
+                            <Style TargetType="MenuItem">
+                                <Setter Property="Header" Value="{Binding DisplayLabel}" />
+                                <Setter Property="Command" Value="{Binding DataContext.OpenRecentMediaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <Setter Property="CommandParameter" Value="{Binding}" />
+                            </Style>
+                        </MenuItem.ItemContainerStyle>
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="导出字幕为纯文本(_X)…" Command="{Binding ExportSubtitleTextCommand}" />
+                    <Separator />
+                    <MenuItem Header="退出(_X)" Click="ExitMenuItem_Click" InputGestureText="Alt+F4" />
                 </MenuItem>
-                <Separator />
-                <MenuItem Header="_Export Subtitle as Text…" Command="{Binding ExportSubtitleTextCommand}" />
-                <Separator />
-                <MenuItem Header="E_xit" Click="ExitMenuItem_Click" />
-            </MenuItem>
-            <MenuItem Header="_View">
-                <MenuItem Header="Toggle _side panel"
-                          Command="{Binding ToggleRightPaneCommand}"
-                          InputGestureText="Ctrl+Shift+P" />
-            </MenuItem>
-            <MenuItem Header="_Settings">
-                <MenuItem Header="打开数据文件夹…" Command="{Binding OpenAppDataFolderCommand}" />
-                <MenuItem Header="数据存储说明…" Command="{Binding ShowDataStorageInfoCommand}" />
-            </MenuItem>
-        </Menu>
+                <MenuItem Header="视图(_V)">
+                    <MenuItem Header="显示/隐藏侧栏(_S)"
+                              Command="{Binding ToggleRightPaneCommand}"
+                              InputGestureText="Ctrl+Shift+P" />
+                </MenuItem>
+                <MenuItem Header="设置(_S)">
+                    <MenuItem Header="打开数据文件夹…" Command="{Binding OpenAppDataFolderCommand}" />
+                    <MenuItem Header="数据存储说明…" Command="{Binding ShowDataStorageInfoCommand}" />
+                </MenuItem>
+            </Menu>
 
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="320" />
-                <ColumnDefinition x:Name="SplitterColumn" Width="5" />
-                <ColumnDefinition x:Name="RightColumn" Width="280" MinWidth="0" />
-            </Grid.ColumnDefinitions>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="320" />
+                    <ColumnDefinition x:Name="SplitterColumn" Width="6" />
+                    <ColumnDefinition x:Name="RightColumn" Width="300" MinWidth="0" />
+                </Grid.ColumnDefinitions>
 
-            <!-- Main: viewport + bottom bar (expand button must NOT overlap VideoView — native HWND eats clicks) -->
-            <Grid Grid.Column="0" Margin="8,8,0,8">
+            <!-- Main: viewport + bottom bar -->
+            <Grid Grid.Column="0" Margin="12,10,4,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Border x:Name="VideoSurfaceBorder"
-                        Grid.Row="0"
-                        Background="#101010"
-                        CornerRadius="6"
-                        BorderBrush="#333"
-                        BorderThickness="1"
+                        Style="{StaticResource CardBorder}"
+                        Background="{StaticResource Brush.VideoChrome}"
+                        BorderBrush="#252830"
                         ClipToBounds="True">
                     <Grid>
                         <vlc:VideoView x:Name="VideoView" />
                         <TextBlock HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   Foreground="#B0B0B0"
+                                   Foreground="#9AA3B5"
                                    FontSize="15"
                                    TextAlignment="Center"
+                                   LineHeight="22"
                                    IsHitTestVisible="False"
-                                   Text="Open a file (menu) or drop a video here&#x0a;mp4, mkv, webm, …">
+                                   Text="从菜单打开文件，或将视频拖到这里&#x0a;支持 mp4、mkv、webm 等常见格式">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Visible" />
@@ -102,14 +109,12 @@
                 </Border>
 
                 <Border Grid.Row="1"
-                        Margin="0,8,0,0"
-                        Padding="10,8"
-                        Background="White"
-                        CornerRadius="6"
-                        BorderBrush="#DDD"
-                        BorderThickness="1">
+                        Style="{StaticResource CardBorder}"
+                        Margin="0,12,0,0"
+                        Padding="14,12">
                     <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -117,60 +122,107 @@
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0"
-                                   Margin="0,0,0,6"
+                                   Style="{StaticResource CaptionText}"
+                                   Margin="0,0,0,8"
                                    Text="{Binding CurrentFileLabel}"
                                    TextTrimming="CharacterEllipsis"
-                                   Foreground="#555"
-                                   FontSize="12" />
+                                   ToolTip="{Binding CurrentFileLabel}" />
 
-                        <DockPanel Grid.Row="1" LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                                <Button Content="Play"
-                                        Width="72"
-                                        Height="28"
-                                        Margin="0,0,6,0"
-                                        Command="{Binding PlayCommand}" />
-                                <Button Content="Pause"
-                                        Width="72"
-                                        Height="28"
-                                        Margin="0,0,12,0"
-                                        Command="{Binding PauseCommand}" />
+                        <Slider x:Name="ProgressSlider"
+                                Grid.Row="1"
+                                Margin="0,0,0,6"
+                                Minimum="0"
+                                Maximum="1"
+                                Value="0"
+                                VerticalAlignment="Center"
+                                ToolTip="进度（可拖动跳转）"
+                                ValueChanged="ProgressSlider_OnValueChanged"
+                                PreviewMouseLeftButtonDown="ProgressSlider_OnPreviewMouseLeftButtonDown"
+                                PreviewMouseLeftButtonUp="ProgressSlider_OnPreviewMouseLeftButtonUp" />
+
+                        <TextBlock Grid.Row="2"
+                                   Margin="0,0,0,10"
+                                   HorizontalAlignment="Center"
+                                   FontFamily="{StaticResource Font.Mono}"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource Brush.Text}"
+                                   Text="{Binding PlaybackTimeDisplay}"
+                                   ToolTip="当前时间 / 总时长" />
+
+                        <DockPanel Grid.Row="3" LastChildFill="False">
+                            <StackPanel DockPanel.Dock="Left"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
+                                <Button Style="{StaticResource TransportButton}"
+                                        Margin="0,0,8,0"
+                                        Command="{Binding PlayCommand}"
+                                        ToolTip="播放（未在输入框中时也可按 空格）">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource Font.Icons}"
+                                                   Text="&#xE102;"
+                                                   FontSize="11"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Text="播放" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource TransportButton}"
+                                        Command="{Binding PauseCommand}"
+                                        ToolTip="暂停">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource Font.Icons}"
+                                                   Text="&#xE103;"
+                                                   FontSize="11"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Text="暂停" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+
+                            <StackPanel DockPanel.Dock="Right"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
                                 <TextBlock Text="{Binding PlaybackRateDisplay}"
                                            VerticalAlignment="Center"
-                                           MinWidth="40"
+                                           MinWidth="44"
+                                           Margin="0,0,10,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.Accent}"
+                                           ToolTip="当前倍速" />
+                                <TextBlock Style="{StaticResource CaptionText}"
+                                           VerticalAlignment="Center"
                                            Margin="0,0,8,0"
-                                           FontWeight="SemiBold" />
-                                <TextBlock Text="Rate:" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <ComboBox Width="88"
-                                          Height="28"
-                                          SelectedIndex="{Binding PlaybackRateIndex, Mode=TwoWay}">
-                                    <ComboBoxItem Content="0.5x" />
-                                    <ComboBoxItem Content="0.75x" />
-                                    <ComboBoxItem Content="1.0x" />
-                                    <ComboBoxItem Content="1.25x" />
-                                    <ComboBoxItem Content="1.5x" />
-                                    <ComboBoxItem Content="2.0x" />
+                                           Text="倍速" />
+                                <ComboBox Width="92"
+                                          VerticalAlignment="Center"
+                                          SelectedIndex="{Binding PlaybackRateIndex, Mode=TwoWay}"
+                                          ToolTip="播放速度">
+                                    <ComboBoxItem Content="0.5×" />
+                                    <ComboBoxItem Content="0.75×" />
+                                    <ComboBoxItem Content="1.0×" />
+                                    <ComboBoxItem Content="1.25×" />
+                                    <ComboBoxItem Content="1.5×" />
+                                    <ComboBoxItem Content="2.0×" />
                                 </ComboBox>
-                                <TextBlock Text="Vol:" VerticalAlignment="Center" Margin="12,0,6,0" />
+                                <TextBlock Style="{StaticResource CaptionText}"
+                                           VerticalAlignment="Center"
+                                           Margin="16,0,8,0"
+                                           Text="音量" />
                                 <Slider x:Name="VolumeSlider"
-                                        Width="100"
+                                        Width="112"
                                         Minimum="0"
                                         Maximum="100"
                                         Value="{Binding Volume, Mode=TwoWay}"
                                         VerticalAlignment="Center"
-                                        ToolTip="Volume" />
-                                <!-- After volume: avoids LibVLC VideoView HWND blocking WPF hits -->
-                                <Button Content="⟩⟩"
-                                        Width="32"
-                                        Height="28"
-                                        Margin="10,0,0,0"
-                                        Padding="0"
-                                        ToolTip="Show right panel"
+                                        ToolTip="音量" />
+                                <Button Margin="8,0,0,0"
+                                        Content="&#xE76C;"
+                                        ToolTip="展开右侧栏（Ctrl+Shift+P）"
                                         Command="{Binding ToggleRightPaneCommand}">
                                     <Button.Style>
-                                        <Style TargetType="Button">
+                                        <Style TargetType="Button" BasedOn="{StaticResource ToolbarIconButton}">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRightPaneVisible}" Value="False">
@@ -181,202 +233,202 @@
                                     </Button.Style>
                                 </Button>
                             </StackPanel>
-                            <Slider x:Name="ProgressSlider"
-                                    Margin="12,0"
-                                    Minimum="0"
-                                    Maximum="1"
-                                    Value="0"
-                                    VerticalAlignment="Center"
-                                    ToolTip="Progress"
-                                    ValueChanged="ProgressSlider_OnValueChanged"
-                                    PreviewMouseLeftButtonDown="ProgressSlider_OnPreviewMouseLeftButtonDown"
-                                    PreviewMouseLeftButtonUp="ProgressSlider_OnPreviewMouseLeftButtonUp" />
                         </DockPanel>
 
-                        <StackPanel Grid.Row="2"
-                                    Margin="0,8,0,0"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center">
-                            <ToggleButton Width="88"
-                                          Height="28"
-                                          Margin="0,0,12,0"
-                                          Content="字幕遮挡"
-                                          IsChecked="{Binding IsVideoSubtitleMaskOn, Mode=TwoWay}"
-                                          ToolTip="在画面底部显示遮挡条，挡住硬字幕。快捷键 Ctrl+M" />
-                            <TextBlock VerticalAlignment="Center"
-                                       Margin="0,0,8,0"
-                                       Foreground="#555"
-                                       FontSize="12"
-                                       Text="遮挡高度" />
-                            <Slider x:Name="SubtitleMaskHeightSlider"
-                                    Width="160"
-                                    Minimum="10"
-                                    Maximum="50"
-                                    SmallChange="1"
-                                    LargeChange="5"
-                                    Value="{Binding SubtitleMaskHeightPercent, Mode=TwoWay}"
-                                    VerticalAlignment="Center"
-                                    ToolTip="遮挡条占视频区域高度的比例" />
-                            <TextBlock VerticalAlignment="Center"
-                                       Margin="8,0,0,0"
-                                       MinWidth="36"
-                                       Foreground="#333"
-                                       FontSize="12"
-                                       Text="{Binding SubtitleMaskHeightPercent, StringFormat={}{0}%}" />
-                        </StackPanel>
-
-                        <TextBlock Grid.Row="3"
-                                   Margin="0,8,0,0"
-                                   HorizontalAlignment="Center"
-                                   FontFamily="Consolas"
-                                   FontSize="13"
-                                   Foreground="#333"
-                                   Text="{Binding PlaybackTimeDisplay}" />
+                        <Border Grid.Row="4"
+                                Margin="0,12,0,0"
+                                Padding="0,12,0,0"
+                                BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="0,1,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <ToggleButton Style="{StaticResource SubtitleMaskToggle}"
+                                              Margin="0,0,14,0"
+                                              Content="字幕遮挡"
+                                              IsChecked="{Binding IsVideoSubtitleMaskOn, Mode=TwoWay}"
+                                              ToolTip="在画面底部显示半透明条，挡住硬字幕。快捷键 Ctrl+M" />
+                                <TextBlock Style="{StaticResource CaptionText}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0"
+                                           Text="遮挡高度" />
+                                <Slider x:Name="SubtitleMaskHeightSlider"
+                                        Width="168"
+                                        Minimum="10"
+                                        Maximum="50"
+                                        SmallChange="1"
+                                        LargeChange="5"
+                                        Value="{Binding SubtitleMaskHeightPercent, Mode=TwoWay}"
+                                        VerticalAlignment="Center"
+                                        ToolTip="遮挡区域占视频高度的比例" />
+                                <TextBlock VerticalAlignment="Center"
+                                           Margin="10,0,0,0"
+                                           MinWidth="40"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.Text}"
+                                           FontSize="12"
+                                           Text="{Binding SubtitleMaskHeightPercent, StringFormat={}{0}%}" />
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Border>
             </Grid>
 
             <GridSplitter Grid.Column="1"
-                          Width="5"
-                          HorizontalAlignment="Stretch"
-                          Background="#CCCCCC"
-                          ShowsPreview="False" />
+                          Style="{StaticResource SplitterStyle}" />
 
             <!-- Right sidebar -->
-            <DockPanel Grid.Column="2" Margin="0,8,8,8" Background="White">
+            <DockPanel Grid.Column="2"
+                       Margin="4,10,12,12"
+                       Background="{StaticResource Brush.Surface}">
                 <Border DockPanel.Dock="Top"
-                        Padding="8"
-                        BorderBrush="#DDD"
-                        BorderThickness="0,0,0,1">
+                        Style="{StaticResource CardBorder}"
+                        Margin="0,0,0,8"
+                        Padding="12,10"
+                        BorderThickness="0">
                     <DockPanel LastChildFill="True">
                         <Button DockPanel.Dock="Right"
-                                Content="⟨⟨"
-                                Width="36"
-                                Height="28"
-                                Padding="0"
-                                ToolTip="Hide right panel"
+                                Style="{StaticResource ToolbarIconButton}"
+                                Content="&#xE76B;"
+                                ToolTip="收起侧栏（Ctrl+Shift+P）"
                                 Command="{Binding ToggleRightPaneCommand}" />
-                        <TextBlock Text="Side panel"
-                                   VerticalAlignment="Center"
-                                   FontWeight="SemiBold" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource TitleText}" Text="侧栏" />
+                            <TextBlock Style="{StaticResource CaptionText}"
+                                       Margin="0,2,0,0"
+                                       Text="练习与字幕" />
+                        </StackPanel>
                     </DockPanel>
                 </Border>
-                <TabControl Margin="0,4,0,0" BorderThickness="0">
-                    <TabItem Header="播放设置">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      Padding="10,8">
-                            <StackPanel>
-                                <TextBlock Foreground="#555"
-                                           FontSize="12"
-                                           Text="{Binding PracticeFlowStateText}" />
-                                <TextBlock Margin="0,4,0,0"
-                                           Foreground="#666"
-                                           FontSize="11"
-                                           TextWrapping="Wrap">
-                                    <Run Text="{Binding PracticePhaseOrdinalText, Mode=OneWay}" />
-                                    <Run Text=" " />
-                                    <Run Text="{Binding PracticeCurrentPhaseName, Mode=OneWay}" />
-                                </TextBlock>
-
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,12">
-                                    <Button Content="开始练习"
-                                            Width="88"
-                                            Height="28"
-                                            Margin="0,0,8,0"
-                                            Command="{Binding StartPracticeCommand}" />
-                                    <Button Content="停止练习"
-                                            Width="88"
-                                            Height="28"
-                                            Command="{Binding StopPracticeCommand}" />
-                                </StackPanel>
-
-                                <TextBlock Margin="0,0,0,8"
-                                           Foreground="#888"
-                                           FontSize="11"
-                                           TextWrapping="Wrap"
-                                           Text="整片播完后自动进入下一阶段；倍速按阶段切换。配置不保存，字幕由「字幕文本」里的勾选控制。" />
-
-                                <DockPanel Margin="0,0,0,6" LastChildFill="True">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <Button Content="添加"
-                                                Height="26"
-                                                Margin="6,0,0,0"
-                                                Padding="10,0"
-                                                Command="{Binding AddPracticePhaseCommand}" />
-                                        <Button Content="删除"
-                                                Height="26"
-                                                Margin="6,0,0,0"
-                                                Padding="10,0"
-                                                Command="{Binding RemovePracticePhaseCommand}" />
-                                    </StackPanel>
-                                    <TextBlock VerticalAlignment="Center"
-                                               Foreground="#333"
-                                               Text="阶段" />
-                                </DockPanel>
-
-                                <ListBox MinHeight="88"
-                                         MaxHeight="140"
-                                         Margin="0,0,0,10"
-                                         ItemsSource="{Binding SelectedPracticeProfile.Phases}"
-                                         SelectedItem="{Binding SelectedPracticePhase, Mode=TwoWay}"
-                                         BorderBrush="#DDD"
-                                         BorderThickness="1">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:PracticePhaseEditVm}">
-                                            <TextBlock>
-                                                <Run Text="{Binding Name, Mode=OneWay}" />
-                                                <Run Text=" · " />
-                                                <Run Text="{Binding RateLabel, Mode=OneWay}" />
+                <Border Style="{StaticResource CardBorder}"
+                        BorderThickness="0"
+                        Padding="4,0,4,8">
+                    <TabControl Margin="0">
+                        <TabItem Header="播放设置">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          Padding="12,10">
+                                <StackPanel>
+                                    <Border Background="{StaticResource Brush.SurfaceMuted}"
+                                            CornerRadius="8"
+                                            Padding="12,10"
+                                            Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource BodyText}"
+                                                       FontWeight="SemiBold"
+                                                       Text="{Binding PracticeFlowStateText}" />
+                                            <TextBlock Margin="0,6,0,0"
+                                                       Style="{StaticResource CaptionText}"
+                                                       TextWrapping="Wrap">
+                                                <Run Text="{Binding PracticePhaseOrdinalText, Mode=OneWay}" />
+                                                <Run Text=" " />
+                                                <Run Text="{Binding PracticeCurrentPhaseName, Mode=OneWay}" />
                                             </TextBlock>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                        </StackPanel>
+                                    </Border>
 
-                                <TextBlock Margin="0,0,0,2" FontSize="11" Foreground="#666" Text="名称" />
-                                <TextBox Text="{Binding SelectedPracticePhase.Name, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,0,0,8" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                        <Button Style="{StaticResource PrimaryButton}"
+                                                Margin="0,0,10,0"
+                                                Content="开始练习"
+                                                Command="{Binding StartPracticeCommand}" />
+                                        <Button Style="{StaticResource SecondaryButton}"
+                                                Content="停止练习"
+                                                Command="{Binding StopPracticeCommand}" />
+                                    </StackPanel>
 
-                                <TextBlock Margin="0,0,0,2" FontSize="11" Foreground="#666" Text="倍速" />
-                                <ComboBox SelectedIndex="{Binding SelectedPracticePhase.PlaybackRateIndex, Mode=TwoWay}">
-                                    <ComboBoxItem Content="0.5x" />
-                                    <ComboBoxItem Content="0.75x" />
-                                    <ComboBoxItem Content="1x" />
-                                    <ComboBoxItem Content="1.25x" />
-                                    <ComboBoxItem Content="1.5x" />
-                                    <ComboBoxItem Content="2x" />
-                                </ComboBox>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </TabItem>
-                    <TabItem Header="字幕文本">
-                        <Grid Margin="4">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0"
-                                       Margin="4,0,4,6"
-                                       Text="{Binding SubtitleStatusText}"
-                                       TextWrapping="Wrap"
-                                       Foreground="#666"
-                                       FontSize="11" />
-                            <ScrollViewer Grid.Row="1"
-                                          VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                <TextBlock Text="{Binding SubtitlePlainTextDisplay}"
-                                           Foreground="#222"
-                                           FontSize="13"
-                                           TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,0,0,12"
+                                               Style="{StaticResource CaptionText}"
+                                               TextWrapping="Wrap"
+                                               LineHeight="18"
+                                               Text="整段播完后自动进入下一阶段，倍速随阶段变化。当前配置仅保存在内存中，关闭程序后恢复默认。" />
+
+                                    <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Style="{StaticResource SecondaryButton}"
+                                                    MinWidth="64"
+                                                    Padding="12,6"
+                                                    Content="添加"
+                                                    Command="{Binding AddPracticePhaseCommand}" />
+                                            <Button Style="{StaticResource SecondaryButton}"
+                                                    MinWidth="64"
+                                                    Margin="8,0,0,0"
+                                                    Padding="12,6"
+                                                    Content="删除"
+                                                    Command="{Binding RemovePracticePhaseCommand}" />
+                                        </StackPanel>
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Style="{StaticResource BodyText}"
+                                                   Text="练习阶段" />
+                                    </DockPanel>
+
+                                    <ListBox MinHeight="96"
+                                             MaxHeight="160"
+                                             Margin="0,0,0,12"
+                                             Style="{StaticResource PhaseListBox}"
+                                             ItemContainerStyle="{StaticResource PhaseListBoxItem}"
+                                             ItemsSource="{Binding SelectedPracticeProfile.Phases}"
+                                             SelectedItem="{Binding SelectedPracticePhase, Mode=TwoWay}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:PracticePhaseEditVm}">
+                                                <TextBlock Style="{StaticResource BodyText}">
+                                                    <Run Text="{Binding Name, Mode=OneWay}" />
+                                                    <Run Text=" · " Foreground="{StaticResource Brush.TextMuted}" />
+                                                    <Run Text="{Binding RateLabel, Mode=OneWay}" Foreground="{StaticResource Brush.Accent}" />
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <TextBlock Margin="0,0,0,4" Style="{StaticResource CaptionText}" Text="阶段名称" />
+                                    <TextBox Text="{Binding SelectedPracticePhase.Name, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,12" />
+
+                                    <TextBlock Margin="0,0,0,4" Style="{StaticResource CaptionText}" Text="阶段倍速" />
+                                    <ComboBox SelectedIndex="{Binding SelectedPracticePhase.PlaybackRateIndex, Mode=TwoWay}"
+                                              ToolTip="该阶段使用的播放速度">
+                                        <ComboBoxItem Content="0.5×" />
+                                        <ComboBoxItem Content="0.75×" />
+                                        <ComboBoxItem Content="1×" />
+                                        <ComboBoxItem Content="1.25×" />
+                                        <ComboBoxItem Content="1.5×" />
+                                        <ComboBoxItem Content="2×" />
+                                    </ComboBox>
+                                </StackPanel>
                             </ScrollViewer>
-                        </Grid>
-                    </TabItem>
-                </TabControl>
+                        </TabItem>
+                        <TabItem Header="字幕文本">
+                            <Grid Margin="8,6,8,8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0"
+                                           Margin="0,0,0,8"
+                                           Text="{Binding SubtitleStatusText}"
+                                           TextWrapping="Wrap"
+                                           Style="{StaticResource CaptionText}" />
+                                <Border Grid.Row="1"
+                                        Background="{StaticResource Brush.SurfaceMuted}"
+                                        CornerRadius="8"
+                                        Padding="10"
+                                        BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <TextBlock Text="{Binding SubtitlePlainTextDisplay}"
+                                                   Foreground="{StaticResource Brush.Text}"
+                                                   FontSize="13"
+                                                   LineHeight="20"
+                                                   TextWrapping="Wrap" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Border>
             </DockPanel>
         </Grid>
         </DockPanel>
 
-        <!-- Above LibVLC HWND: Popup is required; in-tree WPF would sit behind the video. -->
         <Popup x:Name="VideoSubtitleOcclusionPopup"
                AllowsTransparency="True"
                PopupAnimation="None"
@@ -387,7 +439,7 @@
                Placement="Custom">
             <Border x:Name="SubtitleOcclusionBar"
                     Background="#E6000000"
-                    CornerRadius="0,0,6,6"
+                    CornerRadius="0,0,10,10"
                     IsHitTestVisible="False"
                     ToolTip="遮挡画面底部字幕区（点击穿透到视频）" />
         </Popup>
