@@ -1,1 +1,4 @@
-# EnglishListeningTools
+### EnglishListeningTools
+## 1. 背景与目标
+
+- **场景**：本地 `mp4`/`mkv` 等精听；多阶段变速练习，可设置播放模式；对照外挂或抽取的字幕全文；需要时可遮挡画面内字幕。
